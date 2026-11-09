@@ -70,10 +70,46 @@ class CatalogoScreen:
         esperar(self.driver, lambda d: texto(d, por_id("catalog_info")) != antes)
         return [e.text for e in self.driver.find_elements(*por_id("item_name"))]
 
-    # TODO Lab 7.1: agregar(nombre) toca "Agregar <nombre> al carrito" y espera a que
-    # cambie el contador del botón "Carrito (n)".
-    # TODO Lab 7.1: abrir_carrito() toca el botón del carrito y devuelve un CarritoScreen.
+    def carrito(self) -> int:
+        """Unidades que muestra el botón "Carrito (n)". Al abrir la pantalla llega vacío."""
+        m = esperar(self.driver, lambda d: re.fullmatch(r"Carrito \((\d+)\)", texto(d, por_descripcion("Carrito"))))
+        return int(m.group(1))
+
+    def agregar(self, nombre: str) -> None:
+        antes = self.carrito()
+        elemento(self.driver, por_descripcion(f"Agregar {nombre} al carrito")).click()
+        esperar(self.driver, lambda _: self.carrito() == antes + 1)
+
+    def abrir_carrito(self) -> "CarritoScreen":
+        elemento(self.driver, por_descripcion("Carrito")).click()
+        return CarritoScreen(self.driver).esperar_carga()
 
 
-# TODO Lab 7.1: class CarritoScreen con lo que el usuario ve (cantidad de un producto,
-# subtotal, envío y total) y lo que puede hacer (aumentar y disminuir la cantidad).
+class CarritoScreen:
+    def __init__(self, driver):
+        self.driver = driver
+
+    def esperar_carga(self) -> "CarritoScreen":
+        esperar(self.driver, lambda d: texto(d, por_descripcion("Total")).startswith("Total: $"))
+        return self
+
+    def _valor(self, descripcion: str) -> str:
+        """Texto después de los dos puntos: "Subtotal: $10.00" → "$10.00"."""
+        return leer(self.driver, por_descripcion(descripcion)).split(": ", 1)[1]
+
+    def subtotal(self) -> str:
+        return self._valor("Subtotal")
+
+    def envio(self) -> str:
+        return self._valor("Envío")
+
+    def total(self) -> str:
+        return self._valor("Total")
+
+    def cantidad(self) -> int:
+        return int(leer(self.driver, por_id("cart_item_qty")))
+
+    def aumentar(self, nombre: str) -> None:
+        antes = self.total()
+        elemento(self.driver, por_descripcion(f"Aumentar {nombre}")).click()
+        esperar(self.driver, lambda _: self.total() != antes)  # el total lo recalcula la API

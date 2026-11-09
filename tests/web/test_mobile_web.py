@@ -6,7 +6,9 @@ El navegador sigue siendo el Chromium de escritorio: no reemplaza probar en un t
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.web.pages.paginas import LoginPage
+from data.generador import generar_productos
+from tests.web.conftest import iniciar_sesion
+from tests.web.pages.paginas import CarritoPage, LoginPage, ProductoPage
 
 DISPOSITIVO = "Pixel 7"
 
@@ -24,5 +26,19 @@ def test_login_en_el_telefono(page: Page, cliente_sintetico):  # ejemplo
     expect(page.locator("#user-name")).to_have_text(cliente_sintetico["name"])
 
 
-# TODO Lab 7.2: el mismo flujo del Lab 7.1 con los Page Objects de tests/web/pages:
-#   agregar 2 unidades del producto 2 del dataset → carrito → verificar subtotal, envío y total.
+def pesos(valor: float) -> str:
+    return f"${valor:,.2f}"
+
+
+def test_flujo_de_compra_en_el_telefono(page: Page, cliente_sintetico):  # HU-06, HU-07, RN-08
+    producto_id = cliente_sintetico["product_ids"][1]
+    precio = generar_productos(3, seed=19)[1]["price"]  # el mismo dataset que carga la fixture
+    iniciar_sesion(page, cliente_sintetico["email"], cliente_sintetico["password"])
+
+    ProductoPage(page).abrir(producto_id).agregar(2)
+    carrito = CarritoPage(page).abrir()
+
+    expect(carrito.subtotal).to_have_text(pesos(2 * precio))
+    expect(carrito.envio).to_have_text("Gratis")
+    expect(carrito.total).to_have_text(pesos(2 * precio))
+    page.screenshot(path="evidencias/mobile_web_carrito.png", full_page=True)
