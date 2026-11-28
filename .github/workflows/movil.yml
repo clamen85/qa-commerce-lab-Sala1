@@ -1,0 +1,60 @@
+# Sesión 7 · Las pruebas de Appium en integración continua (GitHub Actions).
+# En cada push a lab-07-solution, un runner de Linux levanta un emulador Android,
+# el servidor de Appium y la app de QA Commerce Lab, y ejecuta pytest tests/mobile.
+# Las pruebas levantan su propio backend (fixture servidor): el emulador lo ve en 10.0.2.2.
+name: Pruebas móviles
+
+on:
+  push:
+    branches: [lab-07-solution]
+
+jobs:
+  appium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Dependencias de Python
+        run: pip install -r requirements-dev.txt
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Appium y el driver UiAutomator2
+        run: |
+          npm install -g appium@3.9.0
+          appium driver install uiautomator2@8.7.3
+
+      - name: Aceleración por hardware para el emulador (KVM)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Servidor de Appium en segundo plano
+        run: nohup appium > appium.log 2>&1 &
+
+      - name: Emulador y pruebas móviles
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: python -m pytest tests/mobile -v
+
+      - name: Evidencias y log de Appium
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidencias-movil
+          path: |
+            evidencias/
+            appium.log
+          if-no-files-found: ignore
