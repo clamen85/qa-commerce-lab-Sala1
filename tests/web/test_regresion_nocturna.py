@@ -3,12 +3,17 @@
 Tres pruebas, tres causas distintas. Antes de tocar nada: ¿cuál es un defecto de la app,
 cuál un defecto de la prueba y cuál es inestable? Cada una se resuelve de forma diferente.
 """
+import pytest
 from playwright.sync_api import Page, expect
 
 from tests.web.conftest import iniciar_sesion
 from tests.web.pages.paginas import CarritoPage, CheckoutPage, ProductoPage
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason="BUG-04: el error de código postal muestra datos personales (RNF-04)",
+)
 def test_error_de_direccion_sin_datos_personales(page: Page):  # RNF-04
     iniciar_sesion(page, "ana.garcia@example.com", "Password123")
     ProductoPage(page).abrir(4).agregar(1)
@@ -25,17 +30,16 @@ def test_subtotal_con_tres_teclados(page: Page):  # CA-09.2
     ProductoPage(page).abrir(4).agregar(3)  # Teclado Mecánico Kappa, $1,299.00
     carrito = CarritoPage(page).abrir()
 
-    expect(carrito.subtotal).to_have_text("$3,987.00")
+    expect(carrito.subtotal).to_have_text("$3,897.00")
 
 
 def test_total_tras_cambiar_cantidad(page: Page):  # CA-07.1, CA-09.4
     iniciar_sesion(page, "ana.garcia@example.com", "Password123")
     ProductoPage(page).abrir(4).agregar(1)
-    CarritoPage(page).abrir()
+    carrito = CarritoPage(page).abrir()
 
     cantidad = page.get_by_label("Cantidad de Teclado Mecánico Kappa")
     cantidad.fill("2")
     cantidad.press("Tab")
-    page.wait_for_timeout(1200)  # el resumen tarda en actualizarse
 
-    assert page.locator("#sum-total").inner_text() == "$2,598.00"
+    expect(carrito.total).to_have_text("$2,598.00")
